@@ -29,7 +29,8 @@ builder.Services.AddIdentity<User, IdentityRole>(options =>
     options.Password.RequireNonAlphanumeric = true;
     options.Password.RequireLowercase = true;
     options.Password.RequireUppercase = true;
-}).AddEntityFrameworkStores<ApplicationDbContext>();
+}).AddEntityFrameworkStores<ApplicationDbContext>()
+  .AddDefaultTokenProviders();
 
 builder.Services.AddAuthentication(options =>
 {
@@ -73,6 +74,7 @@ builder.Services.AddSingleton(_ => new Cloudinary(new Account(
 
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddHostedService<PendingOrderCleanupService>();
+
 var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
     ?? new[] { "http://localhost:5173", "http://localhost:5174" };
 
