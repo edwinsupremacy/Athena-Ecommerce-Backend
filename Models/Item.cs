@@ -10,7 +10,8 @@ public class Item
     public string Name { get; set; } = String.Empty;
     public decimal Price { get; set; }
     public string Description { get; set; } = string.Empty;
- 
+     
+    public DateTime? CreatedAt { get; set; } = DateTime.UtcNow;
     public Category Category { get; set; }
 
     public PriceRange PriceRange { get; set; }

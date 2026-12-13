@@ -51,3 +51,5 @@ public enum ShoeType
     Clogs,
     Flats
 }
+
+public enum FulfillmentStage { Received, Packed, OnTheWay, Delivered }

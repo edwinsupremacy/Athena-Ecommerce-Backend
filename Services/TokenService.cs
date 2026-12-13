@@ -28,6 +28,8 @@ public class TokenService : ITokenService
             new Claim(JwtRegisteredClaimNames.Email,user.Email!),
             new Claim(JwtRegisteredClaimNames.Sub,user.Id),
         };
+        foreach (var role in await _user.GetRolesAsync(user))
+            claims.Add(new Claim(ClaimTypes.Role, role));
         ///signing key
         var key = new SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(_configuration["JWT:SigningKey"])); 
         ///creds

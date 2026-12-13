@@ -24,12 +24,13 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"));
 });
 builder.Services.AddIdentity<User, IdentityRole>(options =>
-{
+ {
     options.Password.RequireDigit = true;
     options.Password.RequireNonAlphanumeric = true;
     options.Password.RequireLowercase = true;
     options.Password.RequireUppercase = true;
-}).AddEntityFrameworkStores<ApplicationDbContext>();
+}).AddEntityFrameworkStores<ApplicationDbContext>()
+  .AddDefaultTokenProviders();
 
 builder.Services.AddAuthentication(options =>
 {
@@ -64,6 +65,7 @@ builder.Services.AddControllers().AddJsonOptions(options =>
 
 
 builder.Services.AddHttpClient<MpesaService>();
+builder.Services.AddHttpClient<EmailService>();
 builder.Services.Configure<MpesaConfig>(builder.Configuration.GetSection("Mpesa"));
 builder.Services.AddSingleton(_ => new Cloudinary(new Account(
     builder.Configuration["Cloudinary:CloudName"],
@@ -72,6 +74,7 @@ builder.Services.AddSingleton(_ => new Cloudinary(new Account(
 
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddHostedService<PendingOrderCleanupService>();
+
 var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
     ?? new[] { "http://localhost:5173", "http://localhost:5174" };
 

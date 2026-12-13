@@ -12,6 +12,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
 using System.IdentityModel.Tokens.Jwt;
+using AthenaEcommerce_website.Services;
+using Microsoft.AspNetCore.WebUtilities;
+using System.Text;
 
 
 
@@ -27,8 +30,10 @@ namespace AthenaEcommerce_website.Controllers.AdminControllers
         private readonly ITokenService _token;
         private readonly Cloudinary _cloudinary;
         private readonly RoleManager<IdentityRole> _roleManager;
+        private readonly EmailService _email;
+        private readonly IConfiguration _config;
 
-        public AdminController(ApplicationDbContext context, SignInManager<User> signInManager, UserManager<User> userManager, ITokenService token, Cloudinary cloudinary, RoleManager<IdentityRole> roleManager)
+        public AdminController(ApplicationDbContext context, SignInManager<User> signInManager, UserManager<User> userManager, ITokenService token, Cloudinary cloudinary, RoleManager<IdentityRole> roleManager, EmailService email, IConfiguration config)
         {
             _context = context;
             _signInManager = signInManager;
@@ -36,6 +41,8 @@ namespace AthenaEcommerce_website.Controllers.AdminControllers
             _token = token;
             _cloudinary = cloudinary;
             _roleManager = roleManager;
+            _email = email;
+            _config = config;
         }
 
 
@@ -92,20 +99,48 @@ namespace AthenaEcommerce_website.Controllers.AdminControllers
             var addToRoleResult = await _userManager.AddToRoleAsync(user, "Admin");
             if (!addToRoleResult.Succeeded) return BadRequest("Could not assign the Admin role.");
 
-            var token = await _token.CreateToken(user);
-            return Ok(
-                new ResponseAdminDto
-                {
-                    Token = token,
-                    FirstName = user.FirstName,
-                    SecondName = user.SecondName,
-                    UserName = user.UserName,
-                    Email = user.Email!,
-                    PhoneNumber = user.PhoneNumber!,
-
-                }
-            );
+           var sent = await SendConfirmationEmail(user);   // no login token yet
+            return Ok(new
+            {
+                user.Email,
+                Message = sent
+                    ? "Account created. Check your email to confirm it."
+                    : "Account created, but the email could not be sent. Use 'Resend'."
+            });
         }
+
+        private async Task<bool> SendConfirmationEmail(User user)
+        {
+            var token = await _userManager.GenerateEmailConfirmationTokenAsync(user); // signed code that expires
+            var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));    // safe inside a web address
+            var baseUrl = (_config["Email:AdminAppUrl"] ?? "http://localhost:5174").TrimEnd('/');
+            var link = $"{baseUrl}/confirm-email?userId={user.Id}&code={code}";
+            return await _email.SendConfirmationAsync(user.Email!, user.FirstName, link);
+        }
+
+        [HttpPost("confirm-email")]
+        public async Task<IActionResult> ConfirmEmail(ConfirmEmailDto dto)
+        {
+            var user = await _userManager.FindByIdAsync(dto.UserId);
+            if (user == null) return BadRequest("This confirmation link is not valid.");
+            if (user.EmailConfirmed) return Ok("Email already confirmed. You can sign in.");
+            string token;
+            try { token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(dto.Code)); } // undo encoding
+            catch (FormatException) { return BadRequest("This confirmation link is not valid."); }
+            var result = await _userManager.ConfirmEmailAsync(user, token);  // checks code and expiry
+            return result.Succeeded ? Ok("Email confirmed. You can sign in.")
+                                    : BadRequest("This link has expired. Request a new one.");
+        }
+
+        [HttpPost("resend-confirmation")]
+        public async Task<IActionResult> ResendConfirmation(ResendConfirmationDto dto)
+        {
+            var user = await _userManager.FindByEmailAsync(dto.Email);
+            if (user != null && !user.EmailConfirmed) await SendConfirmationEmail(user);
+            // Same reply either way, so strangers can't find out who has an account
+            return Ok("If that account needs confirming, a new email has been sent.");
+        }  
+        
         [Authorize]
         [HttpDelete("delete-account")]
         public async Task<IActionResult> DeleteAccount([FromBody] DeleteAccountDto deleteAccountDto)
@@ -175,6 +210,10 @@ namespace AthenaEcommerce_website.Controllers.AdminControllers
             if (!password.Succeeded)
             {
                 return BadRequest("Wrong credentials");
+            }
+             if (!user.EmailConfirmed)  
+            {
+                return BadRequest("Please confirm your email before signing in.");
             }
             var role = await _userManager.IsInRoleAsync(user, "Admin");
 
