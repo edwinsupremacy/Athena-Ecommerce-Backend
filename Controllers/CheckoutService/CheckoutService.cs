@@ -16,10 +16,13 @@ namespace AthenaEcommerce_website.Controllers.CheckoutService
         private readonly ApplicationDbContext _context;
         private readonly MpesaService _mpesaService;
 
-        public CheckoutService(ApplicationDbContext context, MpesaService mpesaService)
+        private readonly EmailService _email;
+
+        public CheckoutService(ApplicationDbContext context, MpesaService mpesaService,EmailService email)
         {
             _context = context;
             _mpesaService = mpesaService;
+            _email = email;
         }
 
 
@@ -41,7 +44,7 @@ namespace AthenaEcommerce_website.Controllers.CheckoutService
                 FirstName = checkoutRequestDto.FirstName,
                 SecondName = checkoutRequestDto.SecondName,
                 PhoneNumber = checkoutRequestDto.PhoneNumber,
-                Email = checkoutRequestDto.Email,
+                Email = checkoutRequestDto.Email?.Trim() ?? string.Empty,
                 ModeOfCollection = checkoutRequestDto.ModeOfCollection,
                 DeliveryLocation = checkoutRequestDto.DeliveryLocation,
                 OrderReference = Guid.NewGuid().ToString("N").Substring(0, 8).ToUpper(),
@@ -146,7 +149,7 @@ namespace AthenaEcommerce_website.Controllers.CheckoutService
             if (order.Status != OrderStatus.Pending)
                 return Ok(new { ResultCode = 0, ResultDesc = "Accepted" });
 
-            // Don't trust the callback body directly — verify with Safaricom ourselves
+            
             MpesaStkQueryResponse verified;
             try
             {
@@ -154,8 +157,7 @@ namespace AthenaEcommerce_website.Controllers.CheckoutService
             }
             catch (Exception)
             {
-                // Could not verify right now — leave order Pending, let the cleanup service
-                // or a retry handle it later, rather than trusting the unverified callback.
+                // Could not verify right now 
                 return Ok(new { ResultCode = 0, ResultDesc = "Accepted" });
             }
 
@@ -175,8 +177,26 @@ namespace AthenaEcommerce_website.Controllers.CheckoutService
                 }
                 else
                 {
-                    order.MpesaReceiptNumber = receiptItem?.Value.GetString();
-                    order.Status = OrderStatus.Paid;
+                    var receipt = receiptItem?.Value.GetString();
+
+var changed = await _context.Order
+    .Where(o => o.Id == order.Id && o.Status == OrderStatus.Pending)
+    .ExecuteUpdateAsync(s => s
+        .SetProperty(o => o.Status, OrderStatus.Paid)
+        .SetProperty(o => o.MpesaReceiptNumber, receipt));
+
+if (changed == 1 && !string.IsNullOrWhiteSpace(order.Email))
+{
+    var paid = await _context.Order
+        .AsNoTracking()
+        .Include(o => o.OrderItems)
+        .ThenInclude(i => i.Item)
+        .FirstAsync(o => o.Id == order.Id);
+
+    await _email.SendReceiptAsync(paid);
+}
+
+return Ok(new { ResultCode = 0, ResultDesc = "Accepted" });
                 }
             }
             else

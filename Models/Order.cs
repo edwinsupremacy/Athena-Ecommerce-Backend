@@ -11,7 +11,8 @@ public class Order
     public string PhoneNumber { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public decimal TotalPrice { get; set; }
-public string? MpesaReceiptNumber { get; set; }
+    public string? MpesaReceiptNumber { get; set; }
+    public FulfillmentStage FulfillmentStage { get; set; }
     public string? CheckoutRequestId { get; set; }
     public int Quantity { get; set; }
     public string OrderReference { get; set; } = string.Empty;

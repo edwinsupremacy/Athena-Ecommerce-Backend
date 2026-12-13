@@ -34,6 +34,9 @@ namespace AthenaEcommerce_website.Migrations
                     b.Property<int>("Color")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("text");
@@ -112,6 +115,9 @@ namespace AthenaEcommerce_website.Migrations
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<int>("FulfillmentStage")
+                        .HasColumnType("integer");
 
                     b.Property<int>("ModeOfCollection")
                         .HasColumnType("integer");
