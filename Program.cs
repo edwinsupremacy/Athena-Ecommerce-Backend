@@ -64,6 +64,7 @@ builder.Services.AddControllers().AddJsonOptions(options =>
 
 
 builder.Services.AddHttpClient<MpesaService>();
+builder.Services.AddHttpClient<EmailService>();
 builder.Services.Configure<MpesaConfig>(builder.Configuration.GetSection("Mpesa"));
 builder.Services.AddSingleton(_ => new Cloudinary(new Account(
     builder.Configuration["Cloudinary:CloudName"],

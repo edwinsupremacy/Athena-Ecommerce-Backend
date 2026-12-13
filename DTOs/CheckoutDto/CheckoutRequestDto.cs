@@ -8,6 +8,7 @@ public class CheckoutItemDto
 {
     public Guid ItemId { get; set; }
     public int Size { get; set; }
+    [Range(1, 20)]
     public int Quantity { get; set; }
 }
 
